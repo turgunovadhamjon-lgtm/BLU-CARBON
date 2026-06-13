@@ -1,0 +1,93 @@
+rules_version = '2';
+
+// Blue Ceramik — Firestore xavfsizlik qoidalari
+//
+// Rollar `users/{uid}.role` maydonida saqlanadi:
+//   'seller'   — sotuvchi (kassir): katalogni faqat O'QIYDI
+//   'admin'    — mahsulot/kategoriya boshqaruvi: YOZA OLADI
+//   'director' — boshliq: YOZA OLADI (to'liq nazorat)
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---- Yordamchi funksiyalar ----
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Kirgan foydalanuvchining rolini users hujjatidan o'qiydi.
+    // Eslatma: bu har bir tekshiruvda 1 ta qo'shimcha hujjat o'qishi
+    // (get) sarflaydi — Firestore buni keshlaydi, narxi arzimas.
+    function userRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    // Admin yoki direktor — katalogni boshqara oladiganlar.
+    function isManager() {
+      return isSignedIn() && userRole() in ['admin', 'director'];
+    }
+
+    // ---- users: profillar va rollar ----
+    match /users/{userId} {
+      // Har kim faqat O'ZINING hujjatini o'qiy oladi (login'dan keyin rol).
+      allow read: if isSignedIn() && request.auth.uid == userId;
+
+      // ⚠️ VAQTINCHALIK (faqat test): registratsiyada foydalanuvchi o'z
+      // profilini (rol bilan!) yarata oladi. Ilovadagi kEnableSelfRegister
+      // flag o'chirilganda BU QATOR HAM olib tashlansin — aks holda istalgan
+      // kirgan odam o'ziga xohlagan rolni yozib olishi mumkin.
+      allow create: if isSignedIn() && request.auth.uid == userId;
+
+      // O'zgartirish/o'chirish mijozdan taqiqlangan — konsol orqali
+      // boshqariladi (keyinchalik admin paneli qo'shilganda ochamiz).
+      allow update, delete: if false;
+    }
+
+    // ---- categories: admin/direktor yozadi, hamma kirganlar o'qiydi ----
+    match /categories/{docId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isManager();
+    }
+
+    // ---- products: admin/direktor to'liq boshqaradi ----
+    match /products/{docId} {
+      // Sotuv tranzaksiyasida FAQAT qoldiq (quantity) va updatedAt
+      // o'zgaradimi? Shunday bo'lsa, oddiy sotuvchi ham yangilay oladi.
+      function onlyStockChanged() {
+        return request.resource.data.diff(resource.data)
+            .affectedKeys().hasOnly(['quantity', 'updatedAt']);
+      }
+
+      allow read: if isSignedIn();
+      allow create, delete: if isManager();
+      // Manager hammasini; sotuvchi faqat qoldiqni (kassa orqali sotuv).
+      allow update: if isManager() || (isSignedIn() && onlyStockChanged());
+    }
+
+    // ---- customers: mijozlar ----
+    match /customers/{docId} {
+      allow read: if isSignedIn();
+      // Sotuvchi ham kassada yangi mijoz qo'sha oladi (create).
+      allow create: if isSignedIn();
+      // O'zgartirish/o'chirish faqat admin/direktor.
+      allow update, delete: if isManager();
+    }
+
+    // ---- sales: cheklar ----
+    match /sales/{docId} {
+      // Qarz to'lovida FAQAT qarz maydonlari o'zgaradimi? Chekning
+      // o'zi (items, summalar) o'zgarmas qolishi shart.
+      function onlyDebtChanged() {
+        return request.resource.data.diff(resource.data)
+            .affectedKeys().hasOnly(['debtPaid', 'debtPayments', 'hasDebt']);
+      }
+
+      allow read: if isSignedIn();
+      // Har kim faqat O'Z nomidan chek yoza oladi (sellerId = o'z UID).
+      allow create: if isSignedIn()
+          && request.resource.data.sellerId == request.auth.uid;
+      // Yangilash faqat qarz to'lovi uchun — chek tarixi o'zgarmas.
+      allow update: if isSignedIn() && onlyDebtChanged();
+      allow delete: if false;
+    }
+  }
+}

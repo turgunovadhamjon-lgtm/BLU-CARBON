@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "278970089322",
+    "project_id": "blue-ceramik",
+    "storage_bucket": "blue-ceramik.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:278970089322:android:e956af852bfa7df0c0af13",
+        "android_client_info": {
+          "package_name": "com.example.blue_ceramik"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD3UQSk-R0AItfEM1l0aNTzKCpwd6kCavc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

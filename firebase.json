@@ -1,0 +1,27 @@
+{
+  "firestore": {
+    "rules": "firestore.rules"
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "blue-ceramik",
+          "appId": "1:278970089322:android:e956af852bfa7df0c0af13",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "blue-ceramik",
+          "configurations": {
+            "android": "1:278970089322:android:e956af852bfa7df0c0af13",
+            "ios": "1:278970089322:ios:df374abf60c76d89c0af13",
+            "web": "1:278970089322:web:6de3f409c2450d49c0af13",
+            "windows": "1:278970089322:web:643680cd7acf6f3dc0af13"
+          }
+        }
+      }
+    }
+  }
+}
